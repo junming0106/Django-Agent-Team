@@ -1,7 +1,32 @@
-# 🤖 Django AI Agent Team
+# 🤖 Django / Next.js AI Agent Team
 
-專為 Django 專案設計的 Claude Code / Codex AI 工程團隊。
+專為 Django 與 Next.js 專案設計的 Claude Code / Codex AI 工程團隊。
 一行指令安裝，讓 AI 自動開發功能、測試、debug、調用 Chrome DevTools Protocol、送 PR。
+
+收到使用者需求時，Agent 會先與使用者來回確認適合的框架，再從 **Django** 或 **Next.js** 中選擇合適技術棧進行開發；前端樣式預設使用 **Tailwind CSS**，JSON API 預設使用一致 response envelope。
+
+預設 API 格式：
+
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": {}
+}
+```
+
+錯誤格式：
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "輸入資料不正確",
+    "details": {}
+  }
+}
+```
 
 ## 架構
 
@@ -11,11 +36,15 @@
 你的需求
     │
     ▼
+框架選擇（Django / Next.js）
+    │
+    ▼
 Orchestrator (CLAUDE.md / AGENTS.md)
     │
-    ├── 🏗️  Architect Agent  → 技術規劃、model 設計
-    ├── 💻  Dev Agent        → 實作、migration、自動修復
-    ├── 🔍  QA Agent         → pytest、debug、補測試
+    ├── 🏗️  Architect Agent  → 技術規劃、model / route / component 設計
+    ├── 💻  Dev Agent        → 實作、migration / API / UI、自動修復
+    ├── 🔍  QA Agent         → pytest / npm scripts、debug、補測試
+    ├── 🛡️  Security Agent   → 資安防護、權限/API/secrets 審查
     └── 📬  PR Agent         → git branch、commit、開 PR
 ```
 
@@ -24,7 +53,7 @@ Claude 會讀 `CLAUDE.md`，Codex 會讀 `AGENTS.md`；兩者共用同一份 mem
 
 ## 安裝
 
-在你的 Django 專案根目錄（有 `manage.py` 的地方）執行：
+在你的 Django 專案根目錄（有 `manage.py`）或 Next.js 專案根目錄（有含 `next` dependency 的 `package.json`）執行：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/OWNER/django-agent-team/main/install.sh | bash
@@ -49,13 +78,13 @@ curl -fsSL https://raw.githubusercontent.com/OWNER/django-agent-team/main/instal
 ```
 
 ```
-your-django-project/
+your-django-or-next-project/
 ├── CLAUDE.md                        ← Orchestrator 設定
 ├── AGENTS.md                        ← Codex Orchestrator 設定
-├── pytest.ini                       ← pytest 設定（若不存在才建立）
+├── pytest.ini                       ← Django pytest 設定（Django 專案且不存在才建立）
 ├── scripts/
-│   ├── agent-doctor.sh              ← 環境、pytest、gh、Chrome CDP 診斷
-│   ├── agent-test.sh                ← check / pytest / lint 共用入口
+│   ├── agent-doctor.sh              ← 環境、pytest / npm、gh、Chrome CDP 診斷
+│   ├── agent-test.sh                ← Django check / pytest 或 Next.js npm scripts 共用入口
 │   ├── agent-ci-debug.sh            ← 讀取 GitHub Actions 失敗 log
 │   ├── agent-browser-debug.sh       ← Chrome DevTools Protocol 診斷
 │   ├── agent-docker-local.sh        ← Docker 本地開發環境規劃/建立
@@ -66,6 +95,7 @@ your-django-project/
 │   │   ├── architect.md
 │   │   ├── dev.md
 │   │   ├── qa.md
+│   │   ├── security.md
 │   │   └── pr.md
 │   ├── commands/
 │   │   ├── new-feature.md
@@ -83,7 +113,7 @@ your-django-project/
 │       └── development-log.md       ← 功能開發紀錄
 └── .github/
     └── workflows/
-        └── ci.yml                   ← GitHub Actions（若不存在才建立）
+        └── ci.yml                   ← GitHub Actions（若不存在才建立，支援 Django / Next.js 條件式流程）
 ```
 
 ## 初始設定
@@ -94,7 +124,10 @@ Claude Code 使用者安裝完成後，在專案中執行：
 /setup
 ```
 
-Agent 會自動偵測你的 Django 版本、虛擬環境、app 結構、settings module，並填寫記憶檔案。
+Agent 會自動偵測你的專案框架並填寫記憶檔案：
+
+- Django：版本、虛擬環境、app 結構、settings module。
+- Next.js：版本、Node 版本、App Router / Pages Router、Tailwind CSS、package scripts、主要元件結構。
 
 若用 Codex，先執行：
 
@@ -115,13 +148,17 @@ bash scripts/agent-doctor.sh
 Agent 會自動走完完整流程：
 
 ```
-⏳ Phase 1：確認需求...
+⏳ Phase 1：確認需求與框架...
+✅ Phase 1：已與使用者確認選 Django（需要資料模型、登入權限與 CRUD）
 ✅ Phase 2：技術規劃 → 新增 Bookmark model，2 個 URL，1 個 CBV
 ✅ Phase 3：實作 → 5 個檔案，migration 執行完畢
 ✅ Phase 4：測試 → 12 passed, 0 failed
-✅ Phase 5：PR #8 已送出 → https://github.com/.../pull/8
+✅ Phase 5：Security Review → 通過
+✅ Phase 6：PR #8 已送出 → https://github.com/.../pull/8
 📝 Development Log 已更新 → .claude/memory/development-log.md
 ```
+
+若需求較適合 Next.js，流程會改成規劃 route、component、API / Server Action、state 與 npm scripts 驗證。
 
 ### 開發紀錄
 
@@ -143,13 +180,14 @@ bash scripts/agent-devlog.sh current
 bash scripts/agent-devlog.sh show
 ```
 
-`/new-feature` 會在需求確認、技術規劃、實作、測試、PR 完成後補紀錄；`/ship` 也會在送出 PR 後補上測試與 PR link。
+`/new-feature` 會在需求確認、框架選擇、技術規劃、實作、測試、PR 完成後補紀錄；`/ship` 也會在送出 PR 後補上測試與 PR link。
 
 ### 自動 Debug
 
 ```
 /debug pytest 跑到 test_bookmark_view 時出現 404
 /debug CI 失敗，不知道哪裡錯了
+/debug Next.js build 出現 hydration error
 ```
 
 可直接呼叫腳本：
@@ -190,6 +228,16 @@ bash scripts/agent-browser-debug.sh http://127.0.0.1:8000/
 ### UI 截圖驗證
 
 當功能包含 template / CSS / JS / 前端互動，或使用者提供參考截圖要求 Agent 刻版時，執行：
+
+若尚未啟動本地服務，先依框架啟動：
+
+```bash
+# Django
+python manage.py runserver 127.0.0.1:8000
+
+# Next.js
+npm run dev -- --hostname 127.0.0.1 --port 3000
+```
 
 ```bash
 bash scripts/agent-screenshot.sh http://127.0.0.1:8000/ home
@@ -246,7 +294,7 @@ docker compose up --build
 
 此腳本會建立 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.env.docker.example`、`.env.docker`，並把 `.env.docker` 加入 `.gitignore`。
 
-產生的 `docker-compose.yml` 會包含：
+若在 Django 專案執行，產生的 `docker-compose.yml` 會包含：
 
 - `web`：Django app service
 - `db`：MySQL service（預設 `mysql:8.4`）
@@ -254,6 +302,8 @@ docker compose up --build
 - `.env.docker`：`DATABASE_URL` 與 `MYSQL_*` 本地設定
 
 Django settings 需要支援 `DATABASE_URL`，或自行把 `DATABASES` 設成 `ENGINE=django.db.backends.mysql`、host `db`、port `3306`。腳本會在 Docker image 內補裝 `mysqlclient` 與 `dj-database-url`，方便本地 MySQL 連線。
+
+若在 Next.js 專案執行，會建立 Node-based `web` service，預設對外 port 為 `3000`，並使用 `npm run dev -- --hostname 0.0.0.0 --port 3000`。
 
 若檔案已存在，預設不覆蓋；需要強制重建可加：
 
@@ -279,9 +329,8 @@ DOCKER_LOCAL_FORCE=1 bash scripts/agent-docker-local.sh init
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 或 Codex 已安裝
 - [GitHub CLI](https://cli.github.com/) 已安裝並登入（`gh auth login`）
-- Python 3.10+
-- Django 4.x / 5.x
-- pytest + pytest-django
+- Django 專案：Python 3.10+、Django 4.x / 5.x、pytest + pytest-django
+- Next.js 專案：Node.js 20+、Next.js 14+ / 15+、專案既有 npm scripts
 - Chrome 或 Chromium（只有瀏覽器 debug 需要）
 - Docker Desktop / Docker Engine（只有 Docker 本地環境需要）
 
@@ -293,12 +342,18 @@ DOCKER_LOCAL_FORCE=1 bash scripts/agent-docker-local.sh init
 
 | Secret 名稱 | 說明 |
 |-------------|------|
-| `SECRET_KEY` | Django 的 SECRET_KEY |
+| `SECRET_KEY` | Django 的 SECRET_KEY（Django 專案需要） |
 | `DATABASE_URL` | 若使用 MySQL / PostgreSQL（SQLite 不需要）|
+| 其他 Next.js env | 依 `.env.example` 或 README 設定 |
 
 ## 自訂
 
-### 調整 CI 的 settings module
+### 調整 CI
+
+CI 會依檔案自動判斷：
+
+- 有 `manage.py`：執行 Django check / migrate / pytest / flake8。
+- 有 `package.json`：執行 Node install / lint / typecheck / test / build（若 script 存在）。
 
 若你的 `DJANGO_SETTINGS_MODULE` 不是 `config.settings`，編輯：
 
@@ -314,6 +369,8 @@ env:
 # pytest.ini
 DJANGO_SETTINGS_MODULE = your_project.settings
 ```
+
+若 Next.js 需要特定 Node 版本，編輯 `.github/workflows/ci.yml` 的 `node-version`。
 
 ### 調整 flake8 規則
 

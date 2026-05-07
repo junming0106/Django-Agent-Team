@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Generate a conservative local Docker environment for a Django project.
+# Generate a conservative local Docker environment for a Django or Next.js project.
 
 set -euo pipefail
 
 mode="${1:-plan}"
 python_image="${PYTHON_DOCKER_IMAGE:-python:3.12-slim}"
+node_image="${NODE_DOCKER_IMAGE:-node:22-slim}"
 port="${DJANGO_DOCKER_PORT:-8000}"
+next_port="${NEXT_DOCKER_PORT:-3000}"
 mysql_image="${MYSQL_DOCKER_IMAGE:-mysql:8.4}"
 mysql_port="${MYSQL_DOCKER_PORT:-3306}"
 force="${DOCKER_LOCAL_FORCE:-0}"
@@ -15,18 +17,34 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
-if [ ! -f "manage.py" ]; then
-  echo "FAIL manage.py not found. Run from the Django project root." >&2
+is_django=0
+is_next=0
+
+if [ -f "manage.py" ]; then
+  is_django=1
+fi
+
+if [ -f "package.json" ] && grep -q '"next"' package.json; then
+  is_next=1
+fi
+
+if [ "$is_django" -eq 0 ] && [ "$is_next" -eq 0 ]; then
+  echo "FAIL no supported project detected. Run from a Django or Next.js project root." >&2
   exit 1
 fi
 
-settings_module="$(
-  { grep -E "DJANGO_SETTINGS_MODULE" manage.py 2>/dev/null || true; } |
-    sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/" |
-    head -1
-)"
-settings_module="${settings_module:-config.settings}"
-project_module="${settings_module%%.*}"
+settings_module=""
+project_module=""
+
+if [ "$is_django" -eq 1 ]; then
+  settings_module="$(
+    { grep -E "DJANGO_SETTINGS_MODULE" manage.py 2>/dev/null || true; } |
+      sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/" |
+      head -1
+  )"
+  settings_module="${settings_module:-config.settings}"
+  project_module="${settings_module%%.*}"
+fi
 
 write_file() {
   local path="$1"
@@ -40,7 +58,8 @@ write_file() {
   printf "%b\n" "${GREEN}WRITE${NC} $path ($label)"
   case "$path" in
     Dockerfile)
-      cat > "$path" <<EOF
+      if [ "$is_django" -eq 1 ]; then
+        cat > "$path" <<EOF
 FROM ${python_image}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \\
@@ -68,9 +87,26 @@ EXPOSE 8000
 
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 EOF
+      else
+        cat > "$path" <<EOF
+FROM ${node_image}
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0", "--port", "3000"]
+EOF
+      fi
       ;;
     docker-compose.yml)
-      cat > "$path" <<EOF
+      if [ "$is_django" -eq 1 ]; then
+        cat > "$path" <<EOF
 services:
   web:
     build:
@@ -106,6 +142,24 @@ services:
 volumes:
   mysql_data:
 EOF
+      else
+        cat > "$path" <<EOF
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: npm run dev -- --hostname 0.0.0.0 --port 3000
+    env_file:
+      - .env.docker
+    ports:
+      - "${next_port}:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+EOF
+      fi
       ;;
     .dockerignore)
       cat > "$path" <<'EOF'
@@ -124,6 +178,8 @@ __pycache__
 .coverage
 htmlcov
 node_modules
+.next
+out
 staticfiles
 media
 db.sqlite3
@@ -134,7 +190,8 @@ db.sqlite3
 EOF
       ;;
     .env.docker.example)
-      cat > "$path" <<EOF
+      if [ "$is_django" -eq 1 ]; then
+        cat > "$path" <<EOF
 SECRET_KEY=local-docker-only-change-me
 DEBUG=True
 DJANGO_SETTINGS_MODULE=${settings_module}
@@ -147,9 +204,16 @@ MYSQL_HOST=db
 MYSQL_PORT=3306
 DATABASE_URL=mysql://django:django@db:3306/django
 EOF
+      else
+        cat > "$path" <<EOF
+NODE_ENV=development
+NEXT_TELEMETRY_DISABLED=1
+EOF
+      fi
       ;;
     .env.docker)
-      cat > "$path" <<EOF
+      if [ "$is_django" -eq 1 ]; then
+        cat > "$path" <<EOF
 SECRET_KEY=local-docker-only-change-me
 DEBUG=True
 DJANGO_SETTINGS_MODULE=${settings_module}
@@ -162,6 +226,12 @@ MYSQL_HOST=db
 MYSQL_PORT=3306
 DATABASE_URL=mysql://django:django@db:3306/django
 EOF
+      else
+        cat > "$path" <<EOF
+NODE_ENV=development
+NEXT_TELEMETRY_DISABLED=1
+EOF
+      fi
       ;;
   esac
 }
@@ -190,13 +260,20 @@ ensure_gitignore_entry() {
 
 print_plan() {
   echo "== Docker local plan =="
-  echo "Project module: ${project_module}"
-  echo "Settings module: ${settings_module}"
-  echo "Python image: ${python_image}"
-  echo "Database image: ${mysql_image}"
-  echo "Host port: ${port}"
-  echo "Database host port: ${mysql_port}"
-  echo "Database service: MySQL (service name: db)"
+  if [ "$is_django" -eq 1 ]; then
+    echo "Framework: Django"
+    echo "Project module: ${project_module}"
+    echo "Settings module: ${settings_module}"
+    echo "Python image: ${python_image}"
+    echo "Database image: ${mysql_image}"
+    echo "Host port: ${port}"
+    echo "Database host port: ${mysql_port}"
+    echo "Database service: MySQL (service name: db)"
+  else
+    echo "Framework: Next.js"
+    echo "Node image: ${node_image}"
+    echo "Host port: ${next_port}"
+  fi
   echo
   echo "Files to create when running init:"
   echo "- Dockerfile"
@@ -207,12 +284,18 @@ print_plan() {
   echo "- .gitignore entry for .env.docker"
   echo
   echo "Generated docker-compose.yml includes:"
-  echo "- web service for Django"
-  echo "- db service for MySQL"
-  echo "- mysql_data named volume"
-  echo "- DATABASE_URL=mysql://django:django@db:3306/django"
-  echo
-  echo "Your Django settings must read DATABASE_URL, or configure DATABASES with ENGINE=django.db.backends.mysql and HOST=db."
+  if [ "$is_django" -eq 1 ]; then
+    echo "- web service for Django"
+    echo "- db service for MySQL"
+    echo "- mysql_data named volume"
+    echo "- DATABASE_URL=mysql://django:django@db:3306/django"
+    echo
+    echo "Your Django settings must read DATABASE_URL, or configure DATABASES with ENGINE=django.db.backends.mysql and HOST=db."
+  else
+    echo "- web service for Next.js"
+    echo "- NODE_ENV=development"
+    echo "- NEXT_TELEMETRY_DISABLED=1"
+  fi
   echo
   echo "Run:"
   echo "  bash scripts/agent-docker-local.sh init"
@@ -226,7 +309,11 @@ case "$mode" in
   init)
     print_plan
     echo
-    write_file "Dockerfile" "Django app image"
+    if [ "$is_django" -eq 1 ]; then
+      write_file "Dockerfile" "Django app image"
+    else
+      write_file "Dockerfile" "Next.js app image"
+    fi
     write_file "docker-compose.yml" "local web service"
     write_file ".dockerignore" "build context exclusions"
     write_file ".env.docker.example" "shareable local env template"

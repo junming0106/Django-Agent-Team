@@ -11,6 +11,7 @@
 /debug CI 失敗，不知道哪裡錯了
 /debug TemplateSyntaxError: Invalid block tag on line 23: 'endblock'
 /debug migration 衝突
+/debug Next.js build 失敗，出現 hydration error
 ```
 
 ---
@@ -41,6 +42,12 @@ bash scripts/agent-screenshot.sh <url> debug-ui 2>&1 | tail -120
 
 # Migration 狀態
 python manage.py showmigrations 2>&1 | grep -E "\[ \]|ERROR"
+
+# Next.js 狀態
+if [ -f package.json ]; then
+  npm run lint
+  npm run build
+fi
 ```
 
 ---
@@ -82,6 +89,7 @@ Task(
 ```bash
 # 重跑失敗的測試（若有）
 python -m pytest <specific_test> -v
+npm test -- <specific_test>
 
 # 確認沒有引入新問題
 bash scripts/agent-test.sh quick

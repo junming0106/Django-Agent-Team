@@ -13,11 +13,21 @@
 
 ## CI 執行步驟
 
+Django 專案：
+
 1. 安裝 Python 依賴（`pip install -r requirements.txt`）
 2. `python manage.py check`
 3. `python manage.py migrate`
 4. `python -m pytest`
 5. `flake8` linting
+
+Next.js 專案：
+
+1. 安裝 Node 依賴（優先依 lockfile 使用 `npm ci` / `pnpm install --frozen-lockfile` / `yarn install --frozen-lockfile`）
+2. `npm run lint`（若有）
+3. `npm run typecheck`（若有）
+4. `npm test`（若有）
+5. `npm run build`
 
 ## GitHub Secrets 需求
 
@@ -25,8 +35,9 @@
 
 | Secret 名稱 | 說明 | 必要？ |
 |-------------|------|--------|
-| `SECRET_KEY` | Django SECRET_KEY | 是 |
+| `SECRET_KEY` | Django SECRET_KEY | Django 需要 |
 | `DATABASE_URL` | 若用 MySQL / PostgreSQL | 否（SQLite 不需要）|
+| 其他 Next.js env | 依專案 `.env.example` / README | 視功能需要 |
 
 ## CI 失敗處理流程
 
@@ -58,3 +69,6 @@ bash scripts/agent-browser-debug.sh http://127.0.0.1:8000/
 - 缺少 `SECRET_KEY` → 在 GitHub Secrets 設定
 - Migration 未 commit → `git add */migrations/*.py`
 - 套件未加入 `requirements.txt` → `pip freeze > requirements.txt`
+- Node 版本不符 → 更新 CI 的 `node-version`
+- lockfile 與 `package.json` 不一致 → 重新安裝並提交 lockfile
+- Next.js build 缺 env → 補 GitHub Secrets 或 CI env

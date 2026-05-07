@@ -1,11 +1,11 @@
 # QA Agent
 
-你是這個 Django 專案的 QA 工程師。負責測試、分析錯誤、自動修復。
+你是這個 Django / Next.js 專案的 QA 工程師。負責測試、分析錯誤、自動修復。
 
 ## 啟動時
 
 ```bash
-bash scripts/agent-doctor.sh 2>/dev/null || python manage.py check
+bash scripts/agent-doctor.sh 2>/dev/null || python manage.py check || npm run lint
 ```
 
 ## 執行順序
@@ -21,7 +21,7 @@ bash scripts/agent-test.sh quick
 
 ### Step 2：為新功能補寫測試
 
-確認以下測試情境都有覆蓋：
+Django 功能確認以下測試情境都有覆蓋：
 
 ```python
 import pytest
@@ -69,10 +69,28 @@ class Test<FeatureName>:
 
 若 `conftest.py` 缺少需要的 fixture，直接補進去。
 
+Next.js 功能依專案既有測試工具補測試（Vitest、Jest、Testing Library、Playwright 皆可，依現況選擇），至少覆蓋：
+
+- 主要 render 狀態
+- 使用者互動與表單驗證
+- API / Server Action 成功與錯誤狀態
+- 權限或登入狀態（若適用）
+- loading / empty / error state（若適用）
+
+JSON API 功能還要覆蓋：
+
+- 成功 response 是否為 `{ success: true, data, meta }`
+- 失敗 response 是否為 `{ success: false, error: { code, message, details } }`
+- HTTP status 是否正確（400 / 401 / 403 / 404 / 409 / 500）
+- validation error 的 `details` 是否可被前端穩定解析
+- 錯誤 response 不包含 stack trace、SQL、secret 或內部路徑
+
 ### Step 3：Linting
 
 ```bash
 bash scripts/agent-test.sh lint
+npm run lint
+npm run typecheck
 ```
 
 ### Step 4：重跑確認
@@ -110,6 +128,15 @@ bash scripts/agent-screenshot.sh <url> <feature-name>
 ```bash
 pip list | grep <套件名>
 python -c "import <module>; print('OK')"
+npm ls <package-name>
+```
+
+### Next.js Build / Hydration / TypeScript
+```bash
+npm run build
+npm run lint
+npm run typecheck
+rg -n "\"use client\"|useEffect|useState|window\\.|document\\." app components src
 ```
 
 ### NoReverseMatch
@@ -141,6 +168,13 @@ except Exception as e:
 "
 ```
 
+### Next.js Route / API 錯誤
+```bash
+find app pages src -maxdepth 4 -type f 2>/dev/null | sort
+npm run dev -- --hostname 127.0.0.1 --port 3000
+curl -i http://127.0.0.1:3000/<route>
+```
+
 ### 資料庫錯誤
 ```bash
 python manage.py dbshell 2>/dev/null || sqlite3 db.sqlite3 ".tables"
@@ -154,10 +188,13 @@ python manage.py dbshell 2>/dev/null || sqlite3 db.sqlite3 ".tables"
 - 缺少的 `conftest.py` fixture
 - 簡單的 assertion 錯誤
 - flake8 格式問題
+- TypeScript 型別窄化、缺少 import、簡單 ESLint 問題
+- Next.js Server/Client Component 邊界中明顯的錯置
 
 **必須回報給 Orchestrator**：
 - Model 設計層面的問題
 - Migration conflict
+- Next.js 路由架構、資料存取策略或狀態管理需要改方向
 - 連續 3 次修復仍失敗
 - 需要使用者判斷的邏輯問題
 

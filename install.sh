@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Django AI Agent Team — 安裝腳本
-# 使用方式：在你的 Django 專案根目錄執行
+# Django / Next.js AI Agent Team — 安裝腳本
+# 使用方式：在你的 Django 或 Next.js 專案根目錄執行
 #   curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/install.sh | bash
 #
 # 或下載後執行：
@@ -21,18 +21,34 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 echo ""
-echo "🤖 Django AI Agent Team 安裝程式"
+echo "🤖 Django / Next.js AI Agent Team 安裝程式"
 echo "================================"
 echo ""
 
-# 確認在 Django 專案根目錄
-if [ ! -f "manage.py" ]; then
-  echo -e "${RED}❌ 錯誤：找不到 manage.py${NC}"
-  echo "   請在你的 Django 專案根目錄執行這個腳本。"
+IS_DJANGO=0
+IS_NEXT=0
+
+if [ -f "manage.py" ]; then
+  IS_DJANGO=1
+fi
+
+if [ -f "package.json" ] && grep -q '"next"' package.json; then
+  IS_NEXT=1
+fi
+
+# 確認在支援的專案根目錄
+if [ "$IS_DJANGO" -eq 0 ] && [ "$IS_NEXT" -eq 0 ]; then
+  echo -e "${RED}❌ 錯誤：找不到 Django manage.py 或 Next.js package.json${NC}"
+  echo "   請在 Django 或 Next.js 專案根目錄執行這個腳本。"
   exit 1
 fi
 
-echo -e "${GREEN}✅ 偵測到 Django 專案${NC}"
+if [ "$IS_DJANGO" -eq 1 ]; then
+  echo -e "${GREEN}✅ 偵測到 Django 專案${NC}"
+fi
+if [ "$IS_NEXT" -eq 1 ]; then
+  echo -e "${GREEN}✅ 偵測到 Next.js 專案${NC}"
+fi
 echo ""
 
 # 建立目錄結構
@@ -71,6 +87,7 @@ download_file "AGENTS.md" "AGENTS.md"
 download_file ".claude/agents/architect.md" ".claude/agents/architect.md"
 download_file ".claude/agents/dev.md"       ".claude/agents/dev.md"
 download_file ".claude/agents/qa.md"        ".claude/agents/qa.md"
+download_file ".claude/agents/security.md"  ".claude/agents/security.md"
 download_file ".claude/agents/pr.md"        ".claude/agents/pr.md"
 
 download_file ".claude/commands/new-feature.md" ".claude/commands/new-feature.md"
@@ -137,11 +154,11 @@ for f in stack.md conventions.md ci.md development-log.md; do
   fi
 done
 
-# pytest.ini：只在不存在時下載
-if [ ! -f "pytest.ini" ] && [ ! -f "pyproject.toml" ]; then
+# pytest.ini：只在 Django 專案且不存在時下載
+if [ "$IS_DJANGO" -eq 1 ] && [ ! -f "pytest.ini" ] && [ ! -f "pyproject.toml" ]; then
   download_file "pytest.ini" "pytest.ini"
 else
-  echo -e "   ${YELLOW}↷${NC} pytest.ini / pyproject.toml 已存在，跳過"
+  echo -e "   ${YELLOW}↷${NC} pytest.ini 不需要或已存在，跳過"
 fi
 
 # GitHub Actions CI

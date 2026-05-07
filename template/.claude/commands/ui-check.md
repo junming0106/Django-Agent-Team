@@ -19,10 +19,14 @@
 
 ## Step 1：確認頁面可開啟
 
-若尚未啟動 Django server，先啟動本地服務，例如：
+若尚未啟動本地 server，先啟動服務，例如：
 
 ```bash
+# Django
 python manage.py runserver 127.0.0.1:8000
+
+# Next.js
+npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
 若使用 Docker：

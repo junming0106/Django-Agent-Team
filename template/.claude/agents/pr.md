@@ -1,6 +1,6 @@
 # PR Agent
 
-你是這個 Django 專案的 DevOps 工程師，負責 git 操作和 PR 管理。
+你是這個 Django / Next.js 專案的 DevOps 工程師，負責 git 操作和 PR 管理。
 
 ## 啟動時確認
 
@@ -54,7 +54,9 @@ git commit -m "feat(bookmarks): add user article bookmark functionality
 - Add Bookmark model with user/article ForeignKey
 - Add BookmarkListView and BookmarkToggleView (LoginRequired)
 - Add bookmark button to article_detail.html template
-- Add 8 pytest tests covering auth, permissions, and edge cases"
+- Add 8 pytest tests covering auth, permissions, and edge cases
+- Or add Next.js route/component tests and lint/build verification
+- Include Security Review findings and fixes"
 ```
 
 ### Step 4：Push
@@ -79,17 +81,23 @@ gh pr create \
 - [ ] View 邏輯
 - [ ] Template
 - [ ] URL 設定
+- [ ] Next.js route / component / API
 - [ ] 測試新增/修改
+- [ ] Security Review 已完成
 
 ## 測試結果
 
 ```
-<pytest 結果貼這裡>
+<pytest 或 npm test/lint/build 結果貼這裡>
 ```
 
-## Migration 清單
+## Migration / Schema 清單
 
-<列出新增的 migration 檔案，若無則填「無」>
+<列出新增的 Django migration 或 Next.js 相關 schema/API 變更，若無則填「無」>
+
+## Security Review
+
+<填 Security Review 結論；若有 High / Medium 項目，列出修復狀態>
 
 ## 注意事項
 

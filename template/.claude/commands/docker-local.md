@@ -10,7 +10,7 @@
 
 ## 說明
 
-規劃或建立 Django 專案的本地 Docker 開發環境。
+規劃或建立 Django 或 Next.js 專案的本地 Docker 開發環境。
 
 ---
 
@@ -22,10 +22,11 @@ bash scripts/agent-docker-local.sh plan
 
 向使用者摘要：
 
-- 偵測到的 `DJANGO_SETTINGS_MODULE`
+- 偵測到的框架與 `DJANGO_SETTINGS_MODULE` / Node 版本
 - 會建立哪些檔案
-- `docker-compose.yml` 會包含 `web` 與 MySQL `db` service
-- 是否需要調整 Django settings 以讀取 `DATABASE_URL`
+- Django：`docker-compose.yml` 會包含 `web` 與 MySQL `db` service
+- Next.js：`docker-compose.yml` 會包含 `web` service，預設 port 3000
+- Django 是否需要調整 settings 以讀取 `DATABASE_URL`
 - 是否已有既存 Docker 檔案會被跳過
 
 若使用者只要求 plan，停在這裡。
@@ -48,7 +49,8 @@ bash scripts/agent-docker-local.sh init
 - `.env.docker.example`
 - `.env.docker`
 - `.gitignore` 是否已加入 `.env.docker`
-- `docker-compose.yml` 是否包含 `db` service、healthcheck、`mysql_data` volume
+- Django：`docker-compose.yml` 是否包含 `db` service、healthcheck、`mysql_data` volume
+- Next.js：`docker-compose.yml` 是否包含 `web` service、volume 與對應 dev command
 
 ---
 
@@ -77,3 +79,4 @@ bash scripts/agent-docker-local.sh up
 - 不提交 `.env.docker`
 - 不自動改 production settings
 - 不自動修改 Django settings；若專案尚未支援 `DATABASE_URL` 或 MySQL `DATABASES` 設定，回報需要使用者或 Dev Agent 補上
+- 不自動修改 Next.js production env；若 build 需要環境變數，回報需要使用者補 `.env.local` 或 CI Secrets

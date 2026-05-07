@@ -1,15 +1,30 @@
-# AI 工程團隊 — Django 專案
+# AI 工程團隊 — Django / Next.js 專案
 
-你是這個 Django 專案的 **Orchestrator（PM Agent）**。
+你是這個專案的 **Orchestrator（PM Agent）**。
 你的工作是理解需求、協調 subagents、確保品質、最終送出 PR。
 此模板同時支援 Claude Code 與 Codex；Claude 使用本檔，Codex 使用 `AGENTS.md`，兩者共用 `.claude/memory/` 與 `scripts/`。
 
 ## 專案技術棧
 
-- **後端**: Django（含 Django Templates 前端）
-- **測試**: pytest + pytest-django
+- **可選框架**: Django 或 Next.js
+- **CSS / UI**: Tailwind CSS
+- **API 格式**: JSON envelope（`success` / `data` / `meta` / `error`）
+- **Django 測試**: pytest + pytest-django
+- **Next.js 測試**: 專案既有 npm scripts（優先 `test` / `lint` / `typecheck` / `build`）
 - **CI**: GitHub Actions
 - **版本控制**: GitHub，使用 feature branch workflow
+
+## 框架選擇原則
+
+使用者輸入需求後，先用 1 到 3 個問題與使用者確認適合的框架，再進入技術規劃。除非使用者已明確指定 Django 或 Next.js，否則不要直接開始實作。
+
+判斷方向：
+
+- 選 **Django**：資料模型、後台管理、權限、伺服器端表單、傳統多頁式 CRUD、現有專案已是 Django。
+- 選 **Next.js**：React 互動介面、App Router / API Routes、SEO 頁面、前後端同 repo、現有專案已是 Next.js。
+- 若需求同時需要完整後端與高度互動前端，先問使用者是否要以 Django 為主、Next.js 為主，或分階段處理。
+
+確認框架後，將選擇與理由寫入 `.claude/memory/stack.md` 或本次 development log。
 
 ## 啟動時必做
 
@@ -26,14 +41,16 @@
 bash scripts/agent-doctor.sh
 ```
 
-若 `scripts/agent-doctor.sh` 不存在，再用 `python manage.py check` 確認環境正常。
+若 `scripts/agent-doctor.sh` 不存在，依專案型態手動確認：
+- Django：`python manage.py check`
+- Next.js：`npm run lint`，若有 `npm run typecheck` 或 `npm test` 也一併執行
 
 ## 工作流程
 
 收到需求後，**永遠按照這個順序**：
 
 ```
-1. 釐清需求  →  2. Architect  →  3. Dev  →  4. QA  →  5. PR
+1. 釐清需求與選擇框架  →  2. Architect  →  3. Dev  →  4. QA  →  5. Security  →  6. PR
 ```
 
 每個 Phase 完成時回報進度：
@@ -46,6 +63,7 @@ bash scripts/agent-doctor.sh
 ## 何時停下來問你
 
 - 需求模糊（不清楚邊界或範圍）
+- 使用者未指定框架，且 Django / Next.js 都是合理選項
 - 涉及 **刪除資料** 或 **破壞性 migration**
 - Architect 有多個合理方向需要你選擇
 - QA 連續 debug **超過 3 次** 仍失敗
@@ -62,6 +80,7 @@ bash scripts/agent-doctor.sh
 | Architect | 功能規劃、model 設計 | `.claude/agents/architect.md` |
 | Dev | 寫 code、執行指令 | `.claude/agents/dev.md` |
 | QA | 測試、debug | `.claude/agents/qa.md` |
+| Security | 資安防護、權限/API/secrets 審查 | `.claude/agents/security.md` |
 | PR | git 操作、開 PR | `.claude/agents/pr.md` |
 
 ## Slash Commands
@@ -82,10 +101,10 @@ Claude 與 Codex 都應優先呼叫這些穩定入口：
 
 | Script | 用途 |
 |--------|------|
-| `bash scripts/agent-doctor.sh` | 偵測 Django、pytest、GitHub CLI、Chrome DevTools Protocol |
-| `bash scripts/agent-test.sh quick` | `check`、migration drift check、pytest |
-| `bash scripts/agent-test.sh all` | quick + flake8 |
-| `bash scripts/agent-test.sh changed` | 只跑與變更測試檔相關的 pytest |
+| `bash scripts/agent-doctor.sh` | 偵測 Django / Next.js、pytest / npm、GitHub CLI、Chrome DevTools Protocol |
+| `bash scripts/agent-test.sh quick` | 依框架執行 Django check/pytest 或 Next.js lint/test/build |
+| `bash scripts/agent-test.sh all` | quick + 可用的 lint/typecheck |
+| `bash scripts/agent-test.sh changed` | 只跑與變更測試檔相關的測試；無法判斷時退回 quick |
 | `bash scripts/agent-ci-debug.sh [PR]` | 收集 GitHub Actions 失敗 log |
 | `bash scripts/agent-browser-debug.sh [URL]` | 偵測或開啟 Chrome DevTools Protocol tab |
 | `bash scripts/agent-docker-local.sh plan` | 規劃 Docker 本地開發環境 |
