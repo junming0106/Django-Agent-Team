@@ -1,0 +1,8 @@
+# 測試時建立的暫存 Django 專案
+manage.py
+config/
+db.sqlite3
+__pycache__/
+*.pyc
+.venv/
+venv/

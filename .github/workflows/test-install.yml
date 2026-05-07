@@ -1,0 +1,83 @@
+name: Test install script
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-install:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create minimal Django project
+        run: |
+          pip install django pytest pytest-django
+          django-admin startproject config .
+
+      - name: Run install script (local mode)
+        run: |
+          AGENT_TEAM_DOCKER=1 BASE_URL="file://${PWD}/template" bash install.sh
+          ls -la .claude/
+          cat CLAUDE.md | head -5
+
+      - name: Verify all files exist
+        run: |
+          test -f CLAUDE.md
+          test -f AGENTS.md
+          test -f pytest.ini
+          test -x scripts/agent-doctor.sh
+          test -x scripts/agent-test.sh
+          test -x scripts/agent-ci-debug.sh
+          test -x scripts/agent-browser-debug.sh
+          test -x scripts/agent-docker-local.sh
+          test -x scripts/agent-devlog.sh
+          test -x scripts/agent-screenshot.sh
+          test -f Dockerfile
+          test -f docker-compose.yml
+          test -f .dockerignore
+          test -f .env.docker.example
+          test -f .env.docker
+          grep -qxF ".env.docker" .gitignore
+          grep -q "image: mysql:8.4" docker-compose.yml
+          grep -q "mysql_data" docker-compose.yml
+          grep -q "DATABASE_URL=mysql://django:django@db:3306/django" .env.docker
+          test -f .claude/agents/architect.md
+          test -f .claude/agents/dev.md
+          test -f .claude/agents/qa.md
+          test -f .claude/agents/pr.md
+          test -f .claude/commands/new-feature.md
+          test -f .claude/commands/debug.md
+          test -f .claude/commands/ship.md
+          test -f .claude/commands/review-ci.md
+          test -f .claude/commands/setup.md
+          test -f .claude/commands/docker-local.md
+          test -f .claude/commands/dev-log.md
+          test -f .claude/commands/ui-check.md
+          test -f .claude/memory/stack.md
+          test -f .claude/memory/conventions.md
+          test -f .claude/memory/ci.md
+          test -f .claude/memory/development-log.md
+          test -f .github/workflows/ci.yml
+          echo "✅ 所有檔案存在"
+
+      - name: Verify Django check passes
+        env:
+          SECRET_KEY: test-secret-key
+          DJANGO_SETTINGS_MODULE: config.settings
+        run: |
+          bash scripts/agent-test.sh check
+          bash scripts/agent-doctor.sh
+          bash scripts/agent-docker-local.sh plan
+          bash scripts/agent-devlog.sh summary
+          bash scripts/agent-screenshot.sh help
+          DEVLOG_TITLE="ci install smoke" DEVLOG_STATUS="completed" DEVLOG_TESTS="install workflow smoke" bash scripts/agent-devlog.sh append
+          bash scripts/agent-devlog.sh current
